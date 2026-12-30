@@ -89,6 +89,16 @@ class NativeBridge {
     }
   }
 
+  static Future<void> setKeepScreenOn(bool enabled) async {
+    try {
+      await _channel.invokeMethod<void>('keepScreenOn', enabled);
+    } on PlatformException {
+      // The timer still works without keeping the screen awake.
+    } on MissingPluginException {
+      // No native screen control on this platform.
+    }
+  }
+
   static Future<void> cancelTimer() async {
     try {
       await _channel.invokeMethod<void>('cancelTimer');

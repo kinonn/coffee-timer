@@ -135,6 +135,31 @@ void main() {
     expect(find.text('READY TO BREW'), findsOneWidget);
   });
 
+  testWidgets('stop action resets a finished timer to idle', (tester) async {
+    _installNativeMock();
+    addTearDown(() => NativeBridge.notificationActions.value = null);
+    final timer = NativeTimerState(
+      running: true,
+      finished: true,
+      endAtMillis: DateTime.now()
+          .subtract(const Duration(seconds: 5))
+          .millisecondsSinceEpoch,
+      totalMillis: const Duration(minutes: 1).inMilliseconds,
+    );
+
+    await tester.pumpWidget(
+      CoffeeTimerApp(settings: BrewSettings(), timer: timer),
+    );
+    await tester.pump();
+    expect(find.text("TIME'S UP"), findsOneWidget);
+
+    NativeBridge.notificationActions.value = 'stop';
+    await tester.pump();
+
+    expect(find.text('READY TO BREW'), findsOneWidget);
+    expect(find.text('02:25'), findsOneWidget);
+  });
+
   testWidgets('start hands the deadline to the native timer service', (
     tester,
   ) async {
@@ -164,6 +189,61 @@ void main() {
     await tester.pump();
 
     expect(calls.any((call) => call.method == 'cancelTimer'), isTrue);
+  });
+
+  testWidgets('keeps the screen on while the timer runs', (tester) async {
+    final calls = _installNativeMock();
+    final settings = BrewSettings(presets: [const Duration(seconds: 5)]);
+
+    await tester.pumpWidget(CoffeeTimerApp(settings: settings));
+    await tester.tap(find.text('Start brewing'));
+    await tester.pump();
+
+    Iterable<Object?> screenCalls() => calls
+        .where((call) => call.method == 'keepScreenOn')
+        .map((call) => call.arguments);
+
+    expect(screenCalls().last, isTrue);
+
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(screenCalls().last, isFalse);
+  });
+
+  testWidgets('clears screen-on when the timer is reset', (tester) async {
+    final calls = _installNativeMock();
+    final settings = BrewSettings(presets: [const Duration(seconds: 5)]);
+
+    await tester.pumpWidget(CoffeeTimerApp(settings: settings));
+    await tester.tap(find.text('Start brewing'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Reset timer'));
+    await tester.pump();
+
+    final screenCall = calls.lastWhere((call) => call.method == 'keepScreenOn');
+    expect(screenCall.arguments, isFalse);
+  });
+
+  testWidgets('keeps the screen on for a restored running timer', (
+    tester,
+  ) async {
+    final calls = _installNativeMock();
+    final timer = NativeTimerState(
+      running: true,
+      finished: false,
+      endAtMillis: DateTime.now()
+          .add(const Duration(seconds: 90))
+          .millisecondsSinceEpoch,
+      totalMillis: const Duration(minutes: 2).inMilliseconds,
+    );
+
+    await tester.pumpWidget(
+      CoffeeTimerApp(settings: BrewSettings(), timer: timer),
+    );
+    await tester.pump();
+
+    final screenCall = calls.lastWhere((call) => call.method == 'keepScreenOn');
+    expect(screenCall.arguments, isTrue);
   });
 
   testWidgets('a refused native start returns the timer to idle', (

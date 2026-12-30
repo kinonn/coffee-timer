@@ -90,6 +90,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _setStatus(_TimerStatus status) {
+    _status = status;
+    unawaited(NativeBridge.setKeepScreenOn(status == _TimerStatus.running));
+  }
+
   void _restoreTimer() {
     final timer = widget.timer;
     if (timer == null ||
@@ -107,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (_status == _TimerStatus.finished) {
         _ticker?.cancel();
         setState(() {
-          _status = _TimerStatus.idle;
+          _setStatus(_TimerStatus.idle);
           _remaining = _selected;
           _total = _selected;
           _endsAt = null;
@@ -126,9 +131,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _total = Duration(milliseconds: timer.totalMillis);
     _endsAt = endAt;
     _remaining = left;
-    _status = timer.finished || left <= Duration.zero
-        ? _TimerStatus.finished
-        : _TimerStatus.running;
+    _setStatus(
+      timer.finished || left <= Duration.zero
+          ? _TimerStatus.finished
+          : _TimerStatus.running,
+    );
     _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     if (rearm && _status == _TimerStatus.running) {
       unawaited(
@@ -251,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _selected = Duration(seconds: seconds);
       _remaining = _selected;
       _total = _selected;
-      _status = _TimerStatus.idle;
+      _setStatus(_TimerStatus.idle);
       _endsAt = null;
       _ticker?.cancel();
       _ticker = null;
@@ -283,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final endsAt = DateTime.now().add(base);
     setState(() {
       _total = total;
-      _status = _TimerStatus.running;
+      _setStatus(_TimerStatus.running);
       _remaining = base;
       _endsAt = endsAt;
     });
@@ -305,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final left = _endsAt?.difference(DateTime.now()) ?? _remaining;
     setState(() {
       _remaining = left > Duration.zero ? left : Duration.zero;
-      _status = _TimerStatus.paused;
+      _setStatus(_TimerStatus.paused);
     });
   }
 
@@ -320,7 +327,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _finishTimer() {
-    setState(() => _status = _TimerStatus.finished);
+    setState(() => _setStatus(_TimerStatus.finished));
     unawaited(HapticFeedback.heavyImpact());
   }
 
@@ -332,7 +339,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _total = extension;
       _remaining = extension;
-      _status = _TimerStatus.running;
+      _setStatus(_TimerStatus.running);
       _endsAt = endsAt;
     });
     unawaited(
@@ -352,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _ticker = null;
     unawaited(NativeBridge.cancelTimer());
     setState(() {
-      _status = _TimerStatus.idle;
+      _setStatus(_TimerStatus.idle);
       _remaining = _selected;
       _total = _selected;
       _endsAt = null;

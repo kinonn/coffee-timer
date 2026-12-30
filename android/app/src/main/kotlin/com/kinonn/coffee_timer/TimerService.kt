@@ -67,6 +67,7 @@ class TimerService : Service() {
 
             BrewNotifications.ACTION_STOP -> {
                 stopTimer()
+                sendBroadcast(Intent(ACTION_STOPPED).setPackage(packageName))
                 return START_NOT_STICKY
             }
 
@@ -225,6 +226,7 @@ class TimerService : Service() {
     companion object {
         const val ACTION_START = "com.kinonn.coffee_timer.action.START_TIMER"
         const val ACTION_FIRE = "com.kinonn.coffee_timer.action.FIRE_TIMER"
+        const val ACTION_STOPPED = "com.kinonn.coffee_timer.action.TIMER_STOPPED"
         const val EXTRA_END_AT = "endAt"
         const val EXTRA_TOTAL_MS = "totalMs"
         const val EXTRA_ALARM_URI = "alarmUri"

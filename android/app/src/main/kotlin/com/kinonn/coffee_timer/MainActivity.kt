@@ -3,7 +3,10 @@ package com.kinonn.coffee_timer
 import android.Manifest
 import android.app.AlarmManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -12,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,6 +24,11 @@ class MainActivity : FlutterActivity() {
     private var previewPlayer: MediaPlayer? = null
     private var methodChannel: MethodChannel? = null
     private var pendingNotificationAction: String? = null
+    private val stopReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            dispatchNotificationAction("stop")
+        }
+    }
 
     private val prefs by lazy { getSharedPreferences("coffee_timer", MODE_PRIVATE) }
     private val defaultPresets = listOf(135, 145, 155)
@@ -27,6 +36,12 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.navigationBarColor = getColor(R.color.launch_background)
+        val stopFilter = IntentFilter(TimerService.ACTION_STOPPED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(stopReceiver, stopFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(stopReceiver, stopFilter)
+        }
         handleNotificationIntent(intent)
     }
 
@@ -90,6 +105,14 @@ class MainActivity : FlutterActivity() {
                     pendingNotificationAction = null
                     result.success(action)
                 }
+                "keepScreenOn" -> {
+                    if (call.arguments == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
                 "loadSettings" -> result.success(loadSettings())
                 "saveSettings" -> {
                     saveSettings(call.arguments as? Map<*, *>)
@@ -111,6 +134,10 @@ class MainActivity : FlutterActivity() {
         if (dartAction == "stop") {
             TimerService.stop(this)
         }
+        dispatchNotificationAction(dartAction)
+    }
+
+    private fun dispatchNotificationAction(dartAction: String) {
         pendingNotificationAction = dartAction
         methodChannel?.invokeMethod(
             "notificationAction",
@@ -260,6 +287,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(stopReceiver)
         methodChannel = null
         stopPreview()
         super.onDestroy()
