@@ -37,12 +37,18 @@ class VoiceSheetState extends State<VoiceSheet> {
   static const _notRecognized =
       'Didn\'t catch a command. Try "16 grams and start" or "start timer".';
 
+  static const _maxStartAttempts = 4;
+  static const _startRetryDelay = Duration(milliseconds: 150);
+
   StreamSubscription<VoiceEvent>? _subscription;
   Timer? _idleTimer;
+  Timer? _retryTimer;
   String? _partial;
   String? _message;
   String? _fatalError;
   _VoiceSheetStatus _status = _VoiceSheetStatus.loading;
+  int _startAttempts = 0;
+  bool _ready = false;
   bool _closing = false;
   bool _stopped = false;
 
@@ -50,15 +56,28 @@ class VoiceSheetState extends State<VoiceSheet> {
   void initState() {
     super.initState();
     _subscription = VoiceBridge.events.listen(_onEvent);
-    unawaited(_start());
+    unawaited(_tryStart());
   }
 
-  Future<void> _start() async {
+  Future<void> _tryStart() async {
+    _startAttempts++;
     final started = await VoiceBridge.start();
-    if (!mounted || _closing) return;
-    if (!started) {
+    if (!mounted || _closing || _status == _VoiceSheetStatus.fatal) return;
+    if (started) return;
+    if (_startAttempts >= _maxStartAttempts) {
       _showFatal(_unavailable);
+      return;
     }
+    _retryTimer = Timer(_startRetryDelay, () {
+      _retryTimer = null;
+      if (!mounted || _closing || _status == _VoiceSheetStatus.fatal) return;
+      unawaited(_tryStart());
+    });
+  }
+
+  void _cancelRetryTimer() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
   }
 
   void _stopBridge() {
@@ -87,6 +106,7 @@ class VoiceSheetState extends State<VoiceSheet> {
     if (!mounted || _closing || _status == _VoiceSheetStatus.fatal) return;
     switch (event.type) {
       case VoiceEventType.ready:
+        _ready = true;
         setState(() {
           _status = _VoiceSheetStatus.listening;
         });
@@ -107,6 +127,7 @@ class VoiceSheetState extends State<VoiceSheet> {
         _resetIdleTimer();
         _handleFinal(event.text ?? '');
       case VoiceEventType.stopped:
+        if (!_ready) return;
         _close();
       case VoiceEventType.error:
         final message = event.text;
@@ -138,6 +159,7 @@ class VoiceSheetState extends State<VoiceSheet> {
   void _showFatal(String message) {
     if (!mounted || _closing) return;
     _cancelIdleTimer();
+    _cancelRetryTimer();
     _cancelSubscription();
     _stopBridge();
     setState(() {
@@ -151,6 +173,7 @@ class VoiceSheetState extends State<VoiceSheet> {
   void _cleanup() {
     _closing = true;
     _cancelIdleTimer();
+    _cancelRetryTimer();
     _cancelSubscription();
     _stopBridge();
   }
@@ -187,7 +210,7 @@ class VoiceSheetState extends State<VoiceSheet> {
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
             child: Column(
               mainAxisSize: MainAxisSize.min,

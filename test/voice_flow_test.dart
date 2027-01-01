@@ -5,8 +5,8 @@ import 'package:coffee_timer/voice_bridge.dart';
 import 'package:coffee_timer/voice_commands.dart';
 import 'package:coffee_timer/voice_sheet.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _nativeChannel = MethodChannel('coffee_timer/native');
 const _voiceChannel = MethodChannel('coffee_timer/voice');
@@ -377,6 +377,32 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(VoiceSheet), findsOneWidget);
+  });
+
+  testWidgets('voice adjustment notice water matches displayed water', (
+    tester,
+  ) async {
+    final harness = _installMocks();
+    await _pumpApp(tester, CoffeeTimerApp(settings: BrewSettings()));
+    final field = tester.widget<TextField>(find.byType(TextField));
+    field.controller!.text = '14.25';
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Voice commands'));
+    await _pumpSheetOpen(tester);
+    await _emit(tester, const VoiceEvent(VoiceEventType.ready));
+    await _emit(
+      tester,
+      const VoiceEvent(VoiceEventType.finalTranscript, 'add 1 gram'),
+    );
+
+    expect(find.text('15.3'), findsOneWidget);
+    expect(find.text('245'), findsOneWidget);
+    expect(
+      find.text('Coffee 15.3 g, water 245 ml. Say start, or wait.'),
+      findsOneWidget,
+    );
+    expect(harness.count('startTimer'), 0);
   });
 
   testWidgets('start while already running shows Already brewing', (

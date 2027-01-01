@@ -156,6 +156,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       try {
         notice = await showModalBottomSheet<String>(
           context: context,
+          isScrollControlled: true,
           backgroundColor: Colors.transparent,
           builder: (_) =>
               VoiceSheet(key: _voiceSheetKey, onCommands: _applyVoiceActions),
@@ -208,9 +209,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _startTimer();
       return const VoiceCommandOutcome(closeSheet: true);
     }
-    final water = waterFor(grams, widget.settings.ratio).round();
     return VoiceCommandOutcome(
-      notice: 'Coffee $formatted g, water $water ml. Say start, or wait.',
+      notice: 'Coffee $formatted g, water $_waterMl ml. Say start, or wait.',
     );
   }
 
