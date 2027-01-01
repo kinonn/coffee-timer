@@ -27,6 +27,35 @@ void main() {
     }
   });
 
+  test('sets coffee with common modify verbs and optional wording', () {
+    for (final phrase in [
+      'set to 16 grams',
+      'set it to 16 grams',
+      'set the coffee to 16 grams',
+      'set the coffee amount to 16 grams',
+      'set the amount to 16 grams',
+      'set 16 grams',
+      'change to 16 grams',
+      'change it to 16 grams',
+      'change coffee to 16 grams',
+      'change the coffee to 16 grams',
+      'change the coffee amount to 16 grams',
+      'change the amount to 16 grams',
+      'change coffee weight to 16 grams',
+      'change 16 grams',
+      'make it 16 grams',
+      'make the coffee 16 grams',
+      'make coffee 16 grams',
+      'update to 16 grams',
+      'adjust to 16 grams',
+      'adjust the coffee to 16 grams',
+      'use 16 grams',
+      'please change it to sixteen grams',
+    ]) {
+      expect(_actions(phrase), [_set(16)], reason: phrase);
+    }
+  });
+
   test('adjusts coffee with add, remove, and subtract', () {
     expect(_actions('add 2 grams'), [_adjust(2)]);
     expect(_actions('add one gram'), [_adjust(1)]);
@@ -56,6 +85,11 @@ void main() {
     ]);
     expect(_actions('start with 16 grams'), [_set(16), _start()]);
     expect(_actions('remove two grams and start'), [_adjust(-2), _start()]);
+    expect(_actions('change to 16 grams and start'), [_set(16), _start()]);
+    expect(_actions('set it to seventeen grams then start brewing'), [
+      _set(17),
+      _start(),
+    ]);
   });
 
   test('rejects invalid weights with one message', () {
@@ -65,6 +99,9 @@ void main() {
       '17.5 grams',
       'add 0 grams',
       'start with 0 grams',
+      'change to 0 grams',
+      'set the amount to 201 grams',
+      'update it to 17.5 grams',
     ]) {
       final result = parseVoiceCommand(phrase);
       expect(result, isA<VoiceInvalid>(), reason: phrase);
@@ -80,6 +117,10 @@ void main() {
       'grams',
       'start fifty',
       'start timer and 16 grams',
+      'change the timer to 16 grams',
+      'change coffee by 2 grams',
+      'set the timer to 16 grams',
+      'make it 16',
     ]) {
       expect(
         parseVoiceCommand(phrase),

@@ -105,24 +105,24 @@ VoiceParseResult _parseWeight(List<String> tokens) {
   if (tokens.isEmpty) return const VoiceNotRecognized();
   switch (tokens.first) {
     case 'set':
-      if (tokens.length > 2 && tokens[1] == 'coffee' && tokens[2] == 'to') {
-        return _parseNumberGrams(tokens, 3, tokens.length, adjust: false);
-      }
-      if (tokens.length > 4 &&
-          tokens[1] == 'the' &&
-          tokens[2] == 'coffee' &&
-          tokens[3] == 'weight' &&
-          tokens[4] == 'to') {
-        return _parseNumberGrams(tokens, 5, tokens.length, adjust: false);
-      }
-      return const VoiceNotRecognized();
+    case 'change':
+    case 'make':
+    case 'update':
+    case 'adjust':
+      return _parseNumberGrams(
+        tokens,
+        _setWeightNumberStart(tokens, 1),
+        tokens.length,
+        adjust: false,
+      );
     case 'use':
-      if (tokens.length >= 5 &&
+      var end = tokens.length;
+      if (tokens.length >= 2 &&
           tokens[tokens.length - 2] == 'of' &&
           tokens.last == 'coffee') {
-        return _parseNumberGrams(tokens, 1, tokens.length - 2, adjust: false);
+        end -= 2;
       }
-      return const VoiceNotRecognized();
+      return _parseNumberGrams(tokens, 1, end, adjust: false);
     case 'add':
       return _parseNumberGrams(tokens, 1, tokens.length, adjust: true, sign: 1);
     case 'remove':
@@ -137,6 +137,51 @@ VoiceParseResult _parseWeight(List<String> tokens) {
     default:
       return _parseNumberGrams(tokens, 0, tokens.length, adjust: false);
   }
+}
+
+const List<String> _setWeightLeads = [
+  'to',
+  'it',
+  'it to',
+  'coffee',
+  'coffee to',
+  'the coffee',
+  'the coffee to',
+  'coffee weight',
+  'coffee weight to',
+  'the coffee weight',
+  'the coffee weight to',
+  'coffee amount',
+  'coffee amount to',
+  'the coffee amount',
+  'the coffee amount to',
+  'weight',
+  'weight to',
+  'the weight',
+  'the weight to',
+  'amount',
+  'amount to',
+  'the amount',
+  'the amount to',
+];
+
+int _setWeightNumberStart(List<String> tokens, int start) {
+  var best = start;
+  for (final lead in _setWeightLeads) {
+    final parts = lead.split(' ');
+    if (start + parts.length > tokens.length) continue;
+    var matches = true;
+    for (var i = 0; i < parts.length; i++) {
+      if (tokens[start + i] != parts[i]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches && start + parts.length > best) {
+      best = start + parts.length;
+    }
+  }
+  return best;
 }
 
 VoiceParseResult _parseNumberGrams(
