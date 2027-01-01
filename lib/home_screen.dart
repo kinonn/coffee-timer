@@ -422,6 +422,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _remaining = base;
       _endsAt = endsAt;
     });
+    unawaited(NativeBridge.playStartSound());
     unawaited(
       _startNativeTimer(
         endsAt: endsAt,
@@ -471,6 +472,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _setStatus(_TimerStatus.running);
       _endsAt = endsAt;
     });
+    unawaited(NativeBridge.playStartSound());
     unawaited(
       _startNativeTimer(
         endsAt: endsAt,

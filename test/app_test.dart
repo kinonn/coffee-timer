@@ -178,6 +178,64 @@ void main() {
     expect(((args['endAt'] as int) - expected).abs(), lessThan(1000));
   });
 
+  testWidgets('plays a subtle sound when the timer starts or resumes', (
+    tester,
+  ) async {
+    final calls = _installNativeMock();
+    final settings = BrewSettings(presets: [const Duration(seconds: 5)]);
+
+    await tester.pumpWidget(CoffeeTimerApp(settings: settings));
+    await tester.tap(find.text('Start brewing'));
+    await tester.pump();
+
+    Iterable<MethodCall> sounds() =>
+        calls.where((call) => call.method == 'playStartSound');
+    expect(sounds(), hasLength(1));
+
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(sounds(), hasLength(1));
+
+    await tester.tap(find.text('Resume'));
+    await tester.pump();
+    expect(sounds(), hasLength(2));
+  });
+
+  testWidgets('restoring a running timer does not play the start sound', (
+    tester,
+  ) async {
+    final calls = _installNativeMock();
+    final timer = NativeTimerState(
+      running: true,
+      finished: false,
+      endAtMillis: DateTime.now()
+          .add(const Duration(seconds: 90))
+          .millisecondsSinceEpoch,
+      totalMillis: const Duration(minutes: 2).inMilliseconds,
+    );
+
+    await tester.pumpWidget(
+      CoffeeTimerApp(settings: BrewSettings(), timer: timer),
+    );
+    await tester.pump();
+
+    expect(calls.where((call) => call.method == 'playStartSound'), isEmpty);
+  });
+
+  testWidgets('the +15 action plays the start sound', (tester) async {
+    final calls = _installNativeMock();
+    addTearDown(() => NativeBridge.notificationActions.value = null);
+
+    await tester.pumpWidget(CoffeeTimerApp(settings: BrewSettings()));
+    NativeBridge.notificationActions.value = 'add15';
+    await tester.pump();
+
+    expect(
+      calls.where((call) => call.method == 'playStartSound'),
+      hasLength(1),
+    );
+  });
+
   testWidgets('pause cancels the native timer', (tester) async {
     final calls = _installNativeMock();
     final settings = BrewSettings(presets: [const Duration(seconds: 5)]);

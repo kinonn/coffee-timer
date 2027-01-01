@@ -67,6 +67,16 @@ class NativeBridge {
     }
   }
 
+  static Future<void> playStartSound() async {
+    try {
+      await _channel.invokeMethod<void>('playStartSound');
+    } on PlatformException {
+      // The timer still starts without the cue.
+    } on MissingPluginException {
+      // No native sound bridge on this platform.
+    }
+  }
+
   static Future<bool?> startTimer({
     required int endAtMillis,
     required int totalMillis,
@@ -111,7 +121,8 @@ class NativeBridge {
 
   static Future<bool> canScheduleExactAlarms() async {
     try {
-      return await _channel.invokeMethod<bool>('canScheduleExactAlarms') ?? true;
+      return await _channel.invokeMethod<bool>('canScheduleExactAlarms') ??
+          true;
     } on PlatformException {
       return true;
     } on MissingPluginException {

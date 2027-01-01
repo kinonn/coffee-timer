@@ -184,6 +184,7 @@ void main() {
 
     expect(find.byType(VoiceSheet), findsNothing);
     expect(harness.count('startTimer'), 1);
+    expect(harness.count('playStartSound'), 1);
     expect(find.text('BREWING'), findsOneWidget);
   });
 

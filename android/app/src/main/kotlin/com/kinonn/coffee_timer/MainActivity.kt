@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.navigationBarColor = getColor(R.color.launch_background)
+        StartSound.init(this)
         val stopFilter = IntentFilter(TimerService.ACTION_STOPPED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(stopReceiver, stopFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -72,6 +73,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "stopPreview" -> {
                     stopPreview()
+                    result.success(null)
+                }
+                "playStartSound" -> {
+                    StartSound.play()
                     result.success(null)
                 }
                 "startTimer" -> {
@@ -370,6 +375,7 @@ class MainActivity : FlutterActivity() {
         unregisterReceiver(stopReceiver)
         methodChannel = null
         stopPreview()
+        StartSound.release()
         super.onDestroy()
     }
 }
