@@ -5,7 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.util.Log
 
-/** Short two-tone confirmation sound when the brew timer starts. */
+/** Short bell confirmation with a brief tail when the brew timer starts. */
 object StartSound {
     private const val TAG = "StartSound"
     private const val VOLUME = 0.5f
