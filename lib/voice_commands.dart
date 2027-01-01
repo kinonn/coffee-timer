@@ -64,11 +64,16 @@ VoiceParseResult parseVoiceCommand(String transcript) {
     }
   }
 
-  for (var i = 1; i + 1 < tokens.length; i++) {
-    final isBoundary =
-        (tokens[i] == 'and' || tokens[i] == 'then') && tokens[i + 1] == 'start';
-    if (!isBoundary) continue;
-    final right = tokens.sublist(i + 1);
+  for (var i = 1; i < tokens.length; i++) {
+    final startsAt = tokens[i] == 'start'
+        ? i
+        : (tokens[i] == 'and' || tokens[i] == 'then') &&
+              i + 1 < tokens.length &&
+              tokens[i + 1] == 'start'
+        ? i + 1
+        : null;
+    if (startsAt == null) continue;
+    final right = tokens.sublist(startsAt);
     if (!_isStartPhrase(right)) continue;
     final weight = _parseWeight(tokens.sublist(0, i));
     if (weight is VoiceInvalid) return weight;

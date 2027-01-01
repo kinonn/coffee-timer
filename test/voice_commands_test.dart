@@ -86,6 +86,9 @@ void main() {
     expect(_actions('start with 16 grams'), [_set(16), _start()]);
     expect(_actions('remove two grams and start'), [_adjust(-2), _start()]);
     expect(_actions('change to 16 grams and start'), [_set(16), _start()]);
+    expect(_actions('change to 16 grams, start timer'), [_set(16), _start()]);
+    expect(_actions('16 grams, start'), [_set(16), _start()]);
+    expect(_actions('16 grams start'), [_set(16), _start()]);
     expect(_actions('set it to seventeen grams then start brewing'), [
       _set(17),
       _start(),
