@@ -8,6 +8,9 @@ import 'brew_settings.dart';
 import 'native_bridge.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
+import 'voice_bridge.dart';
+import 'voice_commands.dart';
+import 'voice_sheet.dart';
 
 const _coffeeTextStyle = TextStyle(
   fontSize: 44,
@@ -54,6 +57,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _ticker;
   _TimerStatus _status = _TimerStatus.idle;
   bool _exactAlarmPromptShown = false;
+  bool _voiceAvailable = false;
+  bool _voiceOpening = false;
+  bool _voiceSheetOpen = false;
+  final _voiceSheetKey = GlobalKey<VoiceSheetState>();
 
   @override
   void initState() {
@@ -66,8 +73,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _restoreTimer();
     _coffeeFocus.addListener(_handleCoffeeFocus);
     NativeBridge.notificationActions.addListener(_handleNotificationAction);
+    final launchedFromNotification =
+        NativeBridge.notificationActions.value != null;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _handleNotificationAction(),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_initVoice(allowAutoListen: !launchedFromNotification)),
     );
   }
 
@@ -79,6 +91,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _coffeeFocus.removeListener(_handleCoffeeFocus);
     _coffeeFocus.dispose();
     _coffeeController.dispose();
+    unawaited(VoiceBridge.release());
     super.dispose();
   }
 
@@ -87,7 +100,122 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
       unawaited(_syncTimer());
+    } else {
+      _dismissVoiceSheet();
+      unawaited(VoiceBridge.release());
     }
+  }
+
+  Future<void> _initVoice({required bool allowAutoListen}) async {
+    final available = await VoiceBridge.isAvailable();
+    if (!mounted || !available) return;
+    setState(() => _voiceAvailable = true);
+    if (!allowAutoListen ||
+        !widget.settings.autoListen ||
+        _status == _TimerStatus.finished ||
+        _voiceSheetOpen ||
+        _voiceOpening) {
+      return;
+    }
+    final hasPermission = await VoiceBridge.hasMicrophonePermission();
+    if (!mounted || !hasPermission) return;
+    await _openVoiceSheet(requestPermission: false);
+  }
+
+  Future<void> _openVoiceSheet({required bool requestPermission}) async {
+    if (_voiceOpening ||
+        _voiceSheetOpen ||
+        !_voiceAvailable ||
+        _status == _TimerStatus.finished) {
+      return;
+    }
+    _voiceOpening = true;
+    try {
+      var hasPermission = await VoiceBridge.hasMicrophonePermission();
+      if (!mounted) return;
+      if (!hasPermission && requestPermission) {
+        hasPermission = await VoiceBridge.requestMicrophonePermission();
+        if (!mounted) return;
+      }
+      if (!hasPermission) {
+        if (requestPermission) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Microphone permission is needed for voice commands.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (_status == _TimerStatus.finished) return;
+      _voiceOpening = false;
+      _voiceSheetOpen = true;
+      String? notice;
+      try {
+        notice = await showModalBottomSheet<String>(
+          context: context,
+          backgroundColor: Colors.transparent,
+          builder: (_) =>
+              VoiceSheet(key: _voiceSheetKey, onCommands: _applyVoiceActions),
+        );
+      } finally {
+        _voiceSheetOpen = false;
+      }
+      if (!mounted || notice == null) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(notice)));
+    } finally {
+      _voiceOpening = false;
+    }
+  }
+
+  VoiceCommandOutcome _applyVoiceActions(List<VoiceAction> actions) {
+    var grams = _coffeeGrams;
+    var hasWeight = false;
+    var start = false;
+    for (final action in actions) {
+      if (action is SetCoffee) {
+        grams = action.grams.toDouble();
+        hasWeight = true;
+      } else if (action is AdjustCoffee) {
+        grams += action.delta;
+        hasWeight = true;
+      } else if (action is StartTimer) {
+        start = true;
+      }
+    }
+    if (hasWeight && (grams < 1 || grams > 200)) {
+      return const VoiceCommandOutcome(error: kVoiceGramsError);
+    }
+    if (start && _status == _TimerStatus.finished) {
+      return const VoiceCommandOutcome(error: 'Stop the alarm first.');
+    }
+    final formatted = _formatGrams(grams);
+    if (hasWeight) {
+      _setCoffeeText(formatted);
+    }
+    if (start) {
+      if (_status == _TimerStatus.running) {
+        return VoiceCommandOutcome(
+          closeSheet: true,
+          notice: hasWeight
+              ? 'Coffee $formatted g. Already brewing.'
+              : 'Already brewing.',
+        );
+      }
+      _startTimer();
+      return const VoiceCommandOutcome(closeSheet: true);
+    }
+    final water = waterFor(grams, widget.settings.ratio).round();
+    return VoiceCommandOutcome(
+      notice: 'Coffee $formatted g, water $water ml. Say start, or wait.',
+    );
+  }
+
+  void _dismissVoiceSheet() {
+    _voiceSheetKey.currentState?.dismiss();
   }
 
   void _setStatus(_TimerStatus status) {
@@ -328,6 +456,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _finishTimer() {
     setState(() => _setStatus(_TimerStatus.finished));
+    _dismissVoiceSheet();
     unawaited(HapticFeedback.heavyImpact());
   }
 
@@ -513,6 +642,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
           const SizedBox(width: 8),
+          if (_voiceAvailable) ...[
+            IconButton(
+              onPressed: _status == _TimerStatus.finished
+                  ? null
+                  : () => _openVoiceSheet(requestPermission: true),
+              tooltip: 'Voice commands',
+              icon: const Icon(Icons.mic_none_rounded),
+              style: IconButton.styleFrom(
+                backgroundColor: kMilk,
+                foregroundColor: kEspresso,
+                disabledBackgroundColor: kMilk,
+                disabledForegroundColor: kRoast.withValues(alpha: 0.3),
+                minimumSize: const Size(42, 42),
+                fixedSize: const Size(42, 42),
+                padding: EdgeInsets.zero,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           IconButton(
             onPressed: _openSettings,
             tooltip: 'Settings',
@@ -520,6 +668,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             style: IconButton.styleFrom(
               backgroundColor: kMilk,
               foregroundColor: kEspresso,
+              minimumSize: const Size(42, 42),
+              fixedSize: const Size(42, 42),
+              padding: EdgeInsets.zero,
             ),
           ),
         ],
