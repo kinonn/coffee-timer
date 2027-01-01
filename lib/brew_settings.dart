@@ -5,6 +5,7 @@ class BrewSettings {
     this.ratio = defaultRatio,
     this.alarmUri = kBundledAlarmUri,
     this.alarmTitle = defaultAlarmTitle,
+    this.autoListen = false,
     List<Duration>? presets,
   }) : presets = List<Duration>.of(presets ?? defaultPresets);
 
@@ -22,6 +23,7 @@ class BrewSettings {
   int ratio;
   String? alarmUri;
   String alarmTitle;
+  bool autoListen;
   final List<Duration> presets;
 
   static Duration _clampPreset(int seconds) => Duration(
@@ -46,6 +48,7 @@ class BrewSettings {
       ratio: storedRatio.clamp(minRatio, maxRatio).toInt(),
       alarmUri: rawUri is String && rawUri.isNotEmpty ? rawUri : null,
       alarmTitle: rawTitle is String ? rawTitle : defaultAlarmTitle,
+      autoListen: stored['autoListen'] == true,
       presets: loadedPresets.length == defaultPresets.length
           ? loadedPresets
           : null,
@@ -56,6 +59,7 @@ class BrewSettings {
     ratio: ratio,
     alarmUri: alarmUri,
     alarmTitle: alarmTitle,
+    autoListen: autoListen,
     presetSeconds: presets.map((preset) => preset.inSeconds).toList(),
   );
 }

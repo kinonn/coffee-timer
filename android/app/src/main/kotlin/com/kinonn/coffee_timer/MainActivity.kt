@@ -251,6 +251,7 @@ class MainActivity : FlutterActivity() {
             "ratio" to prefs.getInt("ratio", 16),
             "alarmUri" to prefs.getString("alarmUri", AlarmAudio.BUNDLED_ALARM_URI),
             "alarmTitle" to prefs.getString("alarmTitle", "Timer Event"),
+            "autoListen" to prefs.getBoolean("autoListen", false),
             "presets" to defaultPresets.mapIndexed { index, fallback ->
                 prefs.getInt("preset${index + 1}", fallback)
             },
@@ -279,6 +280,7 @@ class MainActivity : FlutterActivity() {
             .putInt("ratio", ratio)
             .putString("alarmUri", alarmUri)
             .putString("alarmTitle", alarmTitle)
+            .putBoolean("autoListen", arguments?.get("autoListen") == true)
             .putInt("settingsVersion", 2)
         defaultPresets.forEachIndexed { index, fallback ->
             editor.putInt("preset${index + 1}", presets.getOrNull(index) ?: fallback)

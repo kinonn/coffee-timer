@@ -220,6 +220,7 @@ class NativeBridge {
     required int ratio,
     required String? alarmUri,
     required String alarmTitle,
+    required bool autoListen,
     required List<int> presetSeconds,
   }) async {
     try {
@@ -227,6 +228,7 @@ class NativeBridge {
         'ratio': ratio,
         'alarmUri': alarmUri,
         'alarmTitle': alarmTitle,
+        'autoListen': autoListen,
         'presets': presetSeconds,
       });
     } on PlatformException {
