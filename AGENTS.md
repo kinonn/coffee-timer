@@ -27,7 +27,7 @@ A small Flutter app for French press coffee: a water calculator and a brew timer
 - `android/app/src/main/kotlin/com/kinonn/coffee_timer/BootReceiver.kt` — clears persisted timer state after a reboot.
 - `android/app/src/main/kotlin/com/kinonn/coffee_timer/BrewNotifications.kt` — notification channel and Brewing/Enjoy notifications.
 - `android/app/src/main/kotlin/com/kinonn/coffee_timer/AlarmAudio.kt` — `MediaPlayer` setup for the bundled or system alarm.
-- `android/app/src/main/kotlin/com/kinonn/coffee_timer/StartSound.kt` — `SoundPool` playback of the short, quiet start-confirmation chime (`res/raw/timer_start.wav`).
+- `android/app/src/main/kotlin/com/kinonn/coffee_timer/StartSound.kt` — `SoundPool` playback of the soft, airy start-confirmation swell (`res/raw/timer_start.wav`).
 - `android/app/libs/tinyasr-0.3.0.aar` — vendored TinyASRAndroid AAR (Apache-2.0); no Rust toolchain needed to build.
 - `android/app/src/main/assets/tinyasr/en-es-it-pt.tzf`, `silero_vad.onnx` — bundled tinyasr model and Silero VAD assets (see `THIRD_PARTY_NOTICES.md`).
 - `assets/branding/` — master launcher icon (`app_icon.svg`, `app_icon.png`).
@@ -56,7 +56,7 @@ With a single USB device connected, `adb -d install -r build/app/outputs/flutter
 - Lists the phone's alarm tones via `RingtoneManager` (`TYPE_ALARM`); Settings can preview any sound.
 - Default alarm is the AOSP DeskClock timer sound, bundled as `timer_event.ogg` under Apache 2.0.
 - Plays the chosen tone on the alarm audio stream, looping until stopped by Stop or Reset.
-- `playStartSound` plays a short, quiet bundled chime (`res/raw/timer_start.wav`) through `SoundPool` (`StartSound.kt`, assistance-sonification usage). Dart calls it when the timer starts or resumes and when +15 s restarts it, but not when a running timer is merely restored/re-armed.
+- `playStartSound` plays a soft, airy synth swell (`res/raw/timer_start.wav`) through `SoundPool` (`StartSound.kt`, assistance-sonification usage). Dart calls it when the timer starts or resumes and when +15 s restarts it, but not when a running timer is merely restored/re-armed.
 - Updates an ongoing **Brewing** notification once a second from the end timestamp; the notification timestamp is hidden.
 - Posts an **Enjoy!** completion notification with **Stop** and **+15 s** actions. **Stop** stops the service directly, so it works without unlocking; **+15 s** opens `MainActivity` so Dart can restart the timer.
 - `cancelTimer` cancels the alarm, stops the service, and clears persisted timer state and notifications.

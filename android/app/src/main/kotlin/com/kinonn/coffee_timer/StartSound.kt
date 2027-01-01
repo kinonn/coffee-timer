@@ -8,7 +8,7 @@ import android.util.Log
 /** Short, quiet confirmation chime when the brew timer starts. */
 object StartSound {
     private const val TAG = "StartSound"
-    private const val VOLUME = 0.5f
+    private const val VOLUME = 0.8f
 
     private var pool: SoundPool? = null
     private var soundId = 0
