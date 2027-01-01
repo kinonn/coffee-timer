@@ -13,6 +13,8 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
@@ -23,6 +25,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var previewPlayer: MediaPlayer? = null
     private var methodChannel: MethodChannel? = null
+    private var voiceChannel: MethodChannel? = null
+    private var voiceController: VoiceController? = null
+    private var pendingMicResult: MethodChannel.Result? = null
     private var pendingNotificationAction: String? = null
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -120,6 +125,70 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+
+        val micChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "coffee_timer/voice"
+        )
+        voiceChannel = micChannel
+        val mainHandler = Handler(Looper.getMainLooper())
+        val controller = VoiceController(applicationContext) { method, argument ->
+            mainHandler.post {
+                if (voiceChannel === micChannel) {
+                    micChannel.invokeMethod(method, argument)
+                }
+            }
+        }
+        voiceController = controller
+        micChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isVoiceAvailable" -> result.success(controller.isAvailable())
+                "hasMicrophonePermission" -> result.success(hasMicrophonePermission())
+                "requestMicrophonePermission" -> requestMicrophonePermission(result)
+                "startVoice" -> result.success(
+                    hasMicrophonePermission() && controller.start()
+                )
+                "stopVoice" -> {
+                    controller.stop()
+                    result.success(null)
+                }
+                "releaseVoice" -> {
+                    controller.release()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun hasMicrophonePermission(): Boolean =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun requestMicrophonePermission(result: MethodChannel.Result) {
+        if (hasMicrophonePermission()) {
+            result.success(true)
+            return
+        }
+        pendingMicResult?.success(false)
+        pendingMicResult = result
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 5002)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 5002) {
+            val result = pendingMicResult
+            pendingMicResult = null
+            result?.success(
+                grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+            )
         }
     }
 
@@ -288,7 +357,16 @@ class MainActivity : FlutterActivity() {
         editor.apply()
     }
 
+    override fun onStop() {
+        voiceController?.release()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        pendingMicResult = null
+        voiceController?.release()
+        voiceController = null
+        voiceChannel = null
         unregisterReceiver(stopReceiver)
         methodChannel = null
         stopPreview()

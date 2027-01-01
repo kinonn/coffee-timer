@@ -5,10 +5,12 @@ import 'brew_settings.dart';
 import 'home_screen.dart';
 import 'native_bridge.dart';
 import 'theme.dart';
+import 'voice_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   NativeBridge.init();
+  VoiceBridge.init();
   SystemChrome.setSystemUIOverlayStyle(appOverlayStyle);
   final settings = await BrewSettings.load();
   final timer = await NativeBridge.timerState();
