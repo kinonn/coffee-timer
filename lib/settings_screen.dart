@@ -6,6 +6,7 @@ import 'brew_math.dart';
 import 'brew_settings.dart';
 import 'native_bridge.dart';
 import 'theme.dart';
+import 'voice_bridge.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.settings});
@@ -19,11 +20,48 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   List<AlarmSound>? _sounds;
   bool _loadingSounds = true;
+  bool _voiceAvailable = false;
+  bool _changingAutoListen = false;
 
   @override
   void initState() {
     super.initState();
     _loadSounds();
+    _loadVoiceAvailability();
+  }
+
+  Future<void> _loadVoiceAvailability() async {
+    final available = await VoiceBridge.isAvailable();
+    if (!mounted) return;
+    setState(() => _voiceAvailable = available);
+  }
+
+  Future<void> _toggleAutoListen(bool value) async {
+    if (!value) {
+      setState(() => widget.settings.autoListen = false);
+      unawaited(widget.settings.save());
+      return;
+    }
+    if (_changingAutoListen) return;
+    setState(() => _changingAutoListen = true);
+    var granted = await VoiceBridge.hasMicrophonePermission();
+    if (!granted) {
+      granted = await VoiceBridge.requestMicrophonePermission();
+    }
+    if (!mounted) return;
+    setState(() {
+      _changingAutoListen = false;
+      if (granted) widget.settings.autoListen = true;
+    });
+    if (granted) {
+      unawaited(widget.settings.save());
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Microphone permission is needed for voice commands.'),
+        ),
+      );
+    }
   }
 
   Future<void> _loadSounds() async {
@@ -109,6 +147,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _presetsCard(),
                     const SizedBox(height: 18),
                     _alarmCard(),
+                    const SizedBox(height: 18),
+                    _voiceCard(),
                   ],
                 ),
               ),
@@ -294,6 +334,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
             )
           else
             ..._soundRows(_sounds ?? const [kSystemAlarm]),
+        ],
+      ),
+    );
+  }
+
+  Widget _voiceCard() {
+    final available = _voiceAvailable;
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('VOICE', style: kLabelStyle),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Listen when app opens',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: kEspresso,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      available
+                          ? 'Start listening for a coffee weight or start command when the app opens.'
+                          : "Voice commands aren't supported on this device.",
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: kRoast,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Semantics(
+                label: 'Listen when app opens',
+                child: Switch(
+                  value: widget.settings.autoListen,
+                  onChanged: available && !_changingAutoListen
+                      ? _toggleAutoListen
+                      : null,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
