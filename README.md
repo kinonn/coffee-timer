@@ -5,7 +5,9 @@ A small, friendly Flutter app for making French press coffee. Two things, done w
 - **Water calculator** — enter the coffee weight and it shows how much water to add. Defaults: 14 g coffee, 1:16 ratio (224 ml).
 - **Brew timer** — starts at 2:25 (editable under Settings → Timer Duration), with −5 s / +5 s fine tuning. The value sits centered in a circular ring that starts full and drains as the timer runs. Past zero it keeps counting into negative time (e.g. `-00:05`), so you can see how long ago it finished. Start it and leave the app — the timer runs in an Android foreground service, so locking the screen, switching apps, or pressing Back won't stop it. An ongoing **Brewing** notification shows the countdown; at zero the alarm rings and an **Enjoy!** notification offers **Stop** and **+15 s** actions. The app ships with the Android Clock timer sound as its default; tap any sound in Settings to preview it.
 
-The coffee-to-water ratio, timer duration, and alarm sound are saved on the device.
+Voice commands are built in: tap the mic button and say something like `16 grams and start`, `17 grams` followed by `start`, or `start timer`. Turn on **Listen when app opens** in Settings to open the listening sheet automatically on launch. Commands are recognized fully on-device in English — the app has no internet permission — and the bundled model adds roughly 30 MB to the APK and requires an arm64 device. The microphone is active only while the listening sheet is open, and the mic is disabled while the alarm is ringing.
+
+The coffee-to-water ratio, timer duration, alarm sound, and voice-command setting are saved on the device.
 
 ## Screenshots
 
@@ -83,7 +85,7 @@ The project is generated for Android only. On a Mac with Xcode:
 4. `open ios/Runner.xcworkspace`, then choose your team and bundle identifier under Runner → Signing & Capabilities.
 5. `flutter run` (or build with `flutter build ios`).
 
-The Dart UI runs on iOS as-is, but the `coffee_timer/native` bridge is Android-only. For matching behaviour, add the same channel in `AppDelegate.swift` using `AVAudioPlayer` and iOS system sounds, and keep the settings in `UserDefaults`. Without it, the app uses the defaults, settings won't persist, and the timer alarm stays silent.
+The Dart UI runs on iOS as-is, but the `coffee_timer/native` and `coffee_timer/voice` bridges are Android-only. For matching behaviour, add the same channel in `AppDelegate.swift` using `AVAudioPlayer` and iOS system sounds, and keep the settings in `UserDefaults`. Without it, the app uses the defaults, settings won't persist, the timer alarm stays silent, and voice commands are unavailable.
 
 ## Notes
 
