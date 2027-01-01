@@ -31,7 +31,7 @@ class VoiceController(
     @Volatile private var available: Boolean? = null
     @Volatile private var running = false
     private var startPending = false
-    private var stopRequested = false
+    @Volatile private var stopRequested = false
     private var releasePending = false
     private var worker: Thread? = null
 
