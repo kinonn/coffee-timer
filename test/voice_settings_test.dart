@@ -86,6 +86,20 @@ Future<void> _pumpSettings(WidgetTester tester, BrewSettings settings) async {
 }
 
 void main() {
+  testWidgets('voice option sits below timer duration and above alarm sound', (
+    tester,
+  ) async {
+    _installMocks();
+    await _pumpSettings(tester, BrewSettings());
+
+    final timerY = tester.getTopLeft(find.text('TIMER DURATION')).dy;
+    final voiceY = tester.getTopLeft(find.text('VOICE')).dy;
+    final alarmY = tester.getTopLeft(find.text('ALARM SOUND')).dy;
+
+    expect(timerY, lessThan(voiceY));
+    expect(voiceY, lessThan(alarmY));
+  });
+
   testWidgets('unavailable voice shows a disabled switch and helper copy', (
     tester,
   ) async {
